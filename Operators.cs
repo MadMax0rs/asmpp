@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.AccessControl;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace asmpp
@@ -134,7 +135,48 @@ namespace asmpp
 		}
 
 
-		public static string DivMulIncDecNot(Token operand, string operation)
+		public static string DivMul(Token left, Token right, string operation)
+		{
+
+			if (Registers.IsRegister(left) && Regex.IsMatch(left.value[^2..], @"(a)[xlh]"))
+			{
+				return IncDecNot(right, operation);
+			}
+
+			if (right.type == TokenType.memoryAddress)
+			{
+				throw new Exception($"Error at {right.line}:{right.start}: operand '{right.value}' cannot be a memory address");
+			}
+			else if (right.type == TokenType.int_lit)
+			{
+				throw new Exception($"Error at {right.line}:{right.start}: operand '{right.value}' cannot be an inager litteral");
+			}
+
+			string output = $"{left.}{operation} {right.type switch
+			{
+				// Memory reference
+				TokenType.memoryReference
+					=> $"{right.sizeType}[{right.value}]",
+
+				// Register
+				_ => right.value
+			}}";
+
+			return output;
+		}
+
+		// div and mul can have same operands, only difference is the operator
+		public static string Div(Token operand)
+		{
+			return DivMul(operand, new(), "div");
+		}
+		public static string Mul(Token operand)
+		{
+			return DivMul(operand, new(), "mul");
+		}
+
+
+		public static string IncDecNot(Token operand, string operation)
 		{
 			if (operand.type == TokenType.memoryAddress)
 			{
@@ -146,7 +188,7 @@ namespace asmpp
 			}
 
 			string output = $"{operation} {operand.type switch
-			{ 
+			{
 				// Memory reference
 				TokenType.memoryReference
 					=> $"{operand.sizeType}[{operand.value}]",
@@ -158,26 +200,17 @@ namespace asmpp
 			return output;
 		}
 
-		// div and mul can have same operands, only difference is the operator
-		public static string Div(Token operand)
-		{
-			return DivMulIncDecNot(operand, "div");
-		}
-		public static string Mul(Token operand)
-		{
-			return DivMulIncDecNot(operand, "mul");
-		}
 		public static string Inc(Token operand)
 		{
-			return DivMulIncDecNot(operand, "inc");
+			return IncDecNot(operand, "inc");
 		}
 		public static string Dec(Token operand)
 		{
-			return DivMulIncDecNot(operand, "dec");
+			return IncDecNot(operand, "dec");
 		}
 		public static string Not(Token operand)
 		{
-			return DivMulIncDecNot(operand, "not");
+			return IncDecNot(operand, "not");
 		}
 
 		public static string ShlShr(Token left, Token right, string operation)
@@ -215,11 +248,6 @@ namespace asmpp
 		public static string Shr(Token left, Token right)
 		{
 			return ShlShr(left, right, "shr");
-		}
-
-		public static string NotDecInc(Token operand, string operation)
-		{
-
 		}
 	}
 }

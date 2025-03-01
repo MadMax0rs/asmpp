@@ -17,7 +17,7 @@ namespace asmpp
 			// False    | True          | False, Error(Should not have whitespace as the first character of a token's value
 			// True     | False         | False
 			// True     | True          | True
-			while (tokensIn[currentIndex].value.Length < 2 && char.IsWhiteSpace(tokensIn[currentIndex].value[0]))
+			while (tokensIn[currentIndex].value.Length < 2 && char.IsWhiteSpace(tokensIn[currentIndex].value[0]) && currentIndex < tokensIn.Count)
 			{
 				currentIndex++;
 			}
@@ -31,7 +31,7 @@ namespace asmpp
 			// False    | True          | False, Error(Should not have whitespace as the first character of a token's value
 			// True     | False         | False
 			// True     | True          | True
-			while (tokensIn[currentIndex].value.Length < 2 && char.IsWhiteSpace(tokensIn[currentIndex].value[0]))
+			while (tokensIn[currentIndex].value.Length < 2 && char.IsWhiteSpace(tokensIn[currentIndex].value[0]) && currentIndex >= 0)
 			{
 				currentIndex--;
 			}
@@ -48,6 +48,43 @@ namespace asmpp
 				}
 			}
 			return false;
+		}
+
+		public static TokenType StringToType(string value)
+		{
+			TokenType register = Registers.RegisterToType(value, TokenType.none);
+			return
+				register != TokenType.none ? register :
+				IsVar(value) ? TokenType.memoryAddress :
+				int.TryParse(value, out _) ? TokenType.int_lit :
+				throw new Exception($"Error: Unknown symbol {value}");
+		}
+
+		public static TokenType StringToType(string value, TokenType defaultType)
+		{
+			TokenType register = Registers.RegisterToType(value, TokenType.none);
+			return
+				register != TokenType.none ? register :
+				IsVar(value) ? TokenType.memoryAddress :
+				int.TryParse(value, out _) ? TokenType.int_lit :
+				defaultType;
+		}
+
+		public static TokenType TokenToType(Token token, TokenType defaultType)
+		{
+			return StringToType(token.value, defaultType);
+		}
+
+		public static TokenType TokenToType(Token token)
+		{
+			try
+			{
+				return StringToType(token.value);
+			}
+			catch
+			{
+				throw new Exception($"Error at {token.line}:{token.start}: Unknown symbol '{token.value}'");
+			}
 		}
 
 		/// <summary>

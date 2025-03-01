@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Runtime.CompilerServices;
 using asmpp;
+using System.Linq.Expressions;
 
 namespace asmpp
 {
@@ -22,6 +23,8 @@ namespace asmpp
 		public static uint selectedCommandLineOptions = 0b_0000;
 		static void Main(string[] args)
 		{
+			Operators.DivMul(new(), new(), "");
+
 			if (args.Length <= 0)
 			{
 				Console.WriteLine("Error: no filePath given, type asmpp -? for help");
@@ -111,7 +114,7 @@ namespace asmpp
 		public static List<Token> SplitString(string code)
 		{
 			code = code.Replace("\r\n", "\n");
-			string[] splitCode = Regex.Split(code, @"([\s'""{}\(\)\[\],;\\=*/=\-+<>])").Where(s => s != "").ToArray();
+			string[] splitCode = Regex.Split(code, @"([\s'""{}\(\)\[\],;\\=*/=\-+<>&|^])").Where(s => s != "").ToArray();
 			List<Token> tokens = [];
 			int line = 1;
 			int column = 0;
@@ -172,6 +175,7 @@ namespace asmpp
 				// Set current token after string literal so that, when dealing with a string literal, it keeps its value, start, and line
 				currentToken = tokensIn[i];
 				int next;
+				int j = 0;
 				switch (tokensIn[i].value)
 				{
 					// Keywords
@@ -215,7 +219,7 @@ namespace asmpp
 						currentToken.type = TokenType.argsStart;
 						tokensOut.Add(currentToken);
 						arg = true;
-						int j = 1;
+						j = 1;
 						while (tokensIn[i - j].value.Length < 1 || !char.IsWhiteSpace(tokensIn[i - j].value[0]))
 						{
 							if (i - j <= 0)
@@ -229,7 +233,6 @@ namespace asmpp
 						currentToken.type = TokenType.funcCall;
 						tokensOut.Insert(tokensOut.Count - 1, currentToken);
 						break;
-
 					case ")":
 						if (tokensOut[^1].type != TokenType.argsStart && tokensOut[^1].type != TokenType.arg)
 						{
@@ -308,85 +311,101 @@ namespace asmpp
 					case "\v":
 						continue;
 					// Operators
-					case "<":
-						if (tokensIn[i + 1].value == "<")
-						{
-							currentToken.value = "<<";
-							currentToken.type = TokenType._operator;
-							tokensOut.Add(currentToken);
-							i = Functions.FindNextNonWhitespace(tokensIn, i + 2);
-							currentToken = tokensIn[i];
-							
-							tokensOut.Add(currentToken);
-							// +2 because +1 should be '>'
-
-						}
-						break;
-					case ">":
-						if (tokensIn[i + 1].value == ">")
-						{
-							// +2 because +1 should be '>'
-							i = Functions.FindNextNonWhitespace(tokensIn, i + 2);
-
-						}
-						break;
 					case "!":
-						i++;
+						currentToken.type = TokenType._operator;
+						tokensOut.Add(currentToken);
+
+						i = Functions.FindNextNonWhitespace(tokensIn, i + 1);
+						currentToken = tokensIn[i];
+						currentToken.type = Functions.StringToType(currentToken.value, TokenType.none);
+						tokensOut.Add(currentToken);
+
 						break;
+					case "<":
+					case ">":
+						currentToken.value += tokensIn[i + 1].value;
+
+						if (currentToken.value != "<<" && currentToken.value != ">>")
+						{
+							throw new Exception($"Error at {currentToken.line}:{currentToken.start}: Unknown operator '{currentToken.value}'");
+						}
+
+						j = 2;
+						i++;
+
+						goto case "=";
 					case "+":
 						if (tokensIn[i + 1].value == "+")
 						{
-							i++;
-							next = Functions.FindNextNonWhitespace(tokensIn, i);
+							// TODO: Currently working here
+							currentToken.value = "++";
+							currentToken.type = TokenType._operator;
+							tokensOut.Add(currentToken);
 
+							currentToken = tokensIn[Functions.FindLastNonWhitespace(tokensIn, i - 1)];
+							currentToken.type = Functions.StringToType(currentToken.value);
+							tokensOut.Add(currentToken);
+							i++;
+							break;
 						}
-						break;
+
+						goto case "/";
 					case "-":
 						if (tokensIn[i + 1].value == "-")
 						{
-							i++;
-							next = Functions.FindNextNonWhitespace(tokensIn, i);
+							currentToken.value = "--";
+							currentToken.type = TokenType._operator;
+							tokensOut.Add(currentToken);
 
+							currentToken = tokensIn[Functions.FindLastNonWhitespace(tokensIn, i - 1)];
+							currentToken.type = Functions.StringToType(currentToken.value);
+							tokensOut.Add(currentToken);
+							i++;
+						}
+						else
+						{
+							goto case "/";
 						}
 						break;
+					case "&":
+					case "|":
+					case "^":
+					case "*":
+					case "/":
+						j = 2;
+						if (tokensIn[i + 1].value == "=")
+						{
+							currentToken.value += "=";
+							i++;
+							goto case "=";
+						}
+						else
+						{
+							throw new Exception($"Error at {currentToken.line}:{currentToken.start}: Unknown operator '{currentToken.value}{tokensIn[i + 1].value}'");
+						}
 					case "=":
 						{
-							if (i < 1)
+							j = (j == 2) ? 2 : 1;
+
+							if (i - j < 2)
 							{
+								// Impossible to have left operand
 								throw new Exception($"Error at {currentToken.line}:{currentToken.start}: no specified register to write to");
 							}
 
-							j = 2;
 							currentToken.type = TokenType._operator;
-							if (tokensIn[i - 1].value == "*" || tokensIn[i - 1].value == "/" || tokensIn[i - 1].value == "-" || tokensIn[i - 1].value == "+")
-							{
-								currentToken.value = tokensIn[i - 1].value + currentToken.value;
-							}
-							else
-							{
 
-								j = 1;
-							}
+							Token leftOperand = tokensIn[Functions.FindLastNonWhitespace(tokensIn, i - j)];
+							leftOperand.type = Functions.StringToType(leftOperand.value, TokenType.none);
 
-							Token tmp = tokensIn[Functions.FindLastNonWhitespace(tokensIn, i - j)];
-							tmp.type =
-								Registers._8Bit.Contains(tmp.value) ? TokenType._8BitRegister :
-								Registers._16Bit.Contains(tmp.value) ? TokenType._16BitRegister :
-								Registers._32Bit.Contains(tmp.value) ? TokenType._32BitRegister :
-								Registers._64Bit.Contains(tmp.value) ? TokenType._64BitRegister :
-								throw new Exception($"Error at {tmp.line}:{tmp.start}: Invalid register {tmp.value}");
-
+							// Adds tokens to tokenOut on order: operator, leftOperand, rightOperand
 							tokensOut.Add(currentToken);
-							tokensOut.Add(tmp);
+							tokensOut.Add(leftOperand);
+
+							// currentToken = rightOperand;
 							currentToken = tokensIn[Functions.FindNextNonWhitespace(tokensIn, i + 1)];
 
-							currentToken.type =
-								Registers._8Bit.Contains(currentToken.value) ? TokenType._8BitRegister :
-								Registers._16Bit.Contains(currentToken.value) ? TokenType._16BitRegister :
-								Registers._32Bit.Contains(currentToken.value) ? TokenType._32BitRegister :
-								Registers._64Bit.Contains(currentToken.value) ? TokenType._64BitRegister :
-								int.TryParse(currentToken.value, out int _) ? TokenType.int_lit :   // Don't need the number from the parse, only the successfullness of the operation
-								throw new Exception($"Error at {currentToken.line}:{currentToken.start}: Invalid register {currentToken.value}");
+							currentToken.type = Functions.StringToType(currentToken.value, TokenType.none);
 
 							tokensOut.Add(currentToken);
 							i++;
@@ -401,18 +420,16 @@ namespace asmpp
 						{
 							currentToken.type = TokenType.memoryAddress;
 						}*/
-						if (Registers.IsRegister(currentToken.value))
+
+						currentToken.type = Functions.StringToType(currentToken.value, TokenType.none);
+
+						if (currentToken.type == TokenType.int_lit)
 						{
-							currentToken.type = Registers.RegisterToType(currentToken.value);
-						}
-						if (int.TryParse(currentToken.value, out _))
-						{
-							currentToken.type = TokenType.int_lit;
 							currentToken.sizeBits = Functions.NumBitsForInt(uint.Parse(currentToken.value));
 						}
 
 						// token type is TokenType.none by default
-						tokensOut.Add(currentToken);
+						//tokensOut.Add(currentToken);
 						break;
 				}
 
@@ -598,16 +615,19 @@ namespace asmpp
 									throw new Exception($"Error at {token.line}:{token.start}: Operator '{token.value}' cannot take a ");
 							}
 						}
+						Token left = tokens[i + 1];
+						Token right = tokens[i + 2];
 						switch (token.value)
 						{
 							case "+=":
-								output += $"add {tokens[i + 1].value}, {tokens[i + 2].value}\n";
+								output += $"{Operators.Add(left, right)}\n";
 								break;
 							case "-=":
-								output += $"sub {tokens[i + 1].value}, {tokens[i + 2].value}\n";
+								output += $"{Operators.Sub(left, right)}\n";
 								break;
 							case "/=":
-								if (!Registers.IsRegister(tokens[i + 1].value))
+								output += $"{Operators.Div(left)}";
+								/*if (!Registers.IsRegister(tokens[i + 1].value))
 								{
 									throw new Exception($"Error at {token.line}:{token.start}: Cannot divide a value in memory");
 								}
@@ -655,7 +675,7 @@ namespace asmpp
 									divBy = $"{registerPrefix}bx";
 								}
 
-								output += $"{pushString}div {divBy}\n{movString}{popString}";
+								output += $"{pushString}div {divBy}\n{movString}{popString}";*/
 								break;
 							case "*=":
 								if (!Registers.IsRegister(tokens[i + 1].value))
@@ -667,11 +687,11 @@ namespace asmpp
 									throw new Exception($"Error at {token.line}:{token.start}: Cannot multiply by a value in memory");
 								}
 								// TODO: Improve if possible
-								registerPrefix = '\0';
-								pushString = ""; // Contains all push statements at beginning of operation to store registers
+								char? registerPrefix = '\0';
+								string pushString = ""; // Contains all push statements at beginning of operation to store registers
 												 // and mov statements to move the correct values into the correct registers
-								movString = ""; // Contains string after div statement 
-								popString = ""; // Contains all pop statements to reset the pushed and moved registers
+								string movString = ""; // Contains string after div statement 
+								string popString = ""; // Contains all pop statements to reset the pushed and moved registers
 								string mulBy = tokens[i + 2].value; // Register to devide by
 								Registers.RegisterSizes inputSize;     // User will give register name in size of current program,
 								Registers.RegisterSizes necessarySize; // but multiplication can only happen with a register of half

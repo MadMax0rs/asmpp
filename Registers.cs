@@ -88,8 +88,71 @@ namespace asmpp
 				_32Bit.Contains(register) ? TokenType._32BitRegister :
 				_16Bit.Contains(register) ? TokenType._16BitRegister :
 				_8Bit .Contains(register) ? TokenType._8BitRegister :
+				int.TryParse(register, out int _) ? TokenType.int_lit :   // Don't need the number from the parse, only the successfullness of the operation
 				throw new Exception("Error: Unknown register");
 		}
+
+		public static TokenType RegisterToType(string register, TokenType defaultType)
+		{
+			return
+				_64Bit.Contains(register) ? TokenType._64BitRegister :
+				_32Bit.Contains(register) ? TokenType._32BitRegister :
+				_16Bit.Contains(register) ? TokenType._16BitRegister :
+				_8Bit.Contains(register) ? TokenType._8BitRegister :
+				int.TryParse(register, out int _) ? TokenType.int_lit :   // Don't need the number from the parse, only the successfullness of the operation
+				defaultType;
+		}
+
+		[Obsolete("Depricated: Please use Functions.StringToType or Functions.TokenToType")]
+		public static TokenType RegisterOrIntToType(Token register)
+		{
+			return
+				_64Bit.Contains(register.value) ? TokenType._64BitRegister :
+				_32Bit.Contains(register.value) ? TokenType._32BitRegister :
+				_16Bit.Contains(register.value) ? TokenType._16BitRegister :
+				_8Bit.Contains(register.value) ? TokenType._8BitRegister :
+				int.TryParse(register.value, out int _) ? TokenType.int_lit :   // Don't need the number from the parse, only the successfullness of the operation
+				throw new Exception($"Error at {register.line}:{register.start}: Invalid register {register.value}");
+		}
+
+		[Obsolete("Depricated: Please use Functions.StringToType or Functions.TokenToType")]
+		public static TokenType RegisterOrIntToType(Token register, TokenType defaultType)
+		{
+			return
+				_64Bit.Contains(register.value) ? TokenType._64BitRegister :
+				_32Bit.Contains(register.value) ? TokenType._32BitRegister :
+				_16Bit.Contains(register.value) ? TokenType._16BitRegister :
+				_8Bit.Contains(register.value) ? TokenType._8BitRegister :
+				int.TryParse(register.value, out int _) ? TokenType.int_lit :   // Don't need the number from the parse, only the successfullness of the operation
+				defaultType;
+		}
+
+		/// <summary>
+		/// 
+		/// </summary>
+		/// <param name="register"></param>
+		/// <returns></returns>
+		/// <exception cref="Exception"></exception>
+		public static TokenType RegisterToType(Token register)
+		{
+			return
+				_64Bit.Contains(register.value) ? TokenType._64BitRegister :
+				_32Bit.Contains(register.value) ? TokenType._32BitRegister :
+				_16Bit.Contains(register.value) ? TokenType._16BitRegister :
+				_8Bit.Contains(register.value) ? TokenType._8BitRegister :
+				throw new Exception($"Error at {register.line}:{register.start}: Invalid register {register.value}");
+		}
+		public static TokenType RegisterToType(Token register, TokenType defaultType)
+		{
+			return
+				_64Bit.Contains(register.value) ? TokenType._64BitRegister :
+				_32Bit.Contains(register.value) ? TokenType._32BitRegister :
+				_16Bit.Contains(register.value) ? TokenType._16BitRegister :
+				_8Bit.Contains(register.value) ? TokenType._8BitRegister :
+				defaultType;
+		}
+
+
 
 		public static string RegisterConvert(Token reg, RegisterSizes convertFrom, RegisterSizes convertTo, List<string> vars = null)
 		{
