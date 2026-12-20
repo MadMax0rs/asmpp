@@ -9,16 +9,16 @@ namespace asmpp
 {
 	public enum SectionType
 	{
-		none,
-		data, // .data
-		vars, // .bss
-		prgm, // .text
-		label
+		None,
+		Data, // .data
+		Vars, // .bss
+		Prgm, // .text
+		Label
 	}
 	public enum CommandLineOptions : uint
 	{
-		showStacktrace = 0b_0001,
-		entryPointDefined = 0b_0010,
+		ShowStacktrace = 0b_0001,
+		EntryPointDefined = 0b_0010,
 		x64 = 0b_0100
 	}
 	public enum TokenType : int
@@ -26,71 +26,95 @@ namespace asmpp
 		/// <summary>
 		/// Default if can't find a valid type
 		/// </summary>
-		none,
+		None,
 		/// <summary>
 		/// External function definition
 		/// </summary>
-		_extern,
+		Extern,
 		/// <summary>
 		/// Return
 		/// </summary>
-		_return,
+		Return,
 		/// <summary>
-		/// Name of section(prgm, statics, vars), expects '{' after secction name
+		/// Section Keyword
 		/// </summary>
-		section,
+		Section,
+		/// <summary>
+		/// Name of Section
+		/// </summary>
+		SectionLabel,
 		/// <summary>
 		/// Integer literal
 		/// </summary>
-		int_lit,
+		IntLit,
 		/// <summary>
 		/// Name of the function being called
 		/// </summary>
-		funcCall,
+		FuncCall,
 		/// <summary>
 		/// Function Definition
 		/// </summary>
-		label,
+		Label,
 		/// <summary>
 		/// allows defining of global labels
 		/// </summary>
-		global,
+		Global,
 		/// <summary>
 		/// String literal
 		/// </summary>
-		str_lit,
+		StrLit,
 		/// <summary>
 		/// ¯\_(ツ)_/¯ (unused)
 		/// </summary>
-		set,
+		Set,
 		/// <summary>
 		/// (
 		/// </summary>
-		argsStart,
+		LParen,
 		/// <summary>
 		/// )
 		/// </summary>
-		argsEnd,
+		RParen,
+		/// <summary>
+		/// {
+		/// </summary>
+		LBrace,
+		/// <summary>
+		/// }
+		/// </summary>
+		RBrace,
+		/// <summary>
+		/// [
+		/// </summary>
+		LBrack,
+		/// <summary>
+		/// ]
+		/// </summary>
+		RBrack,
 		/// <summary>
 		/// Arguments when calling a function
 		/// </summary>
-		arg,
+		Arg,
 		/// <summary>
 		/// Semicolon(;)
 		/// </summary>
-		semi,
+		Semi,
 		/// <summary>
 		/// Default for unhandled keyword
 		/// </summary>
-		keyword,
+		Keyword,
+		/// <summary>
+		/// The name of a variable or register
+		/// </summary>
+		Name,
 		/// <summary>
 		/// Chars that hold no real purpose for the final compilation, but could still cause errors if used incorrectly
 		/// </summary>
-		ignoreChar,
+		IgnoreChar,
 		/// <summary>
 		/// =, +=, -=, *=, /=, &=, |=, ^=, ++, --, <<, >>
 		/// </summary>
-		_operator,  // TODO: Implement &=, |=, ^=, ++, --, <<, >>, !
+		Operator,  // TODO: Implement &=, |=, ^=, ++, --, <<, >>, !
 		/// <summary>
 		/// al, ah, bl, ah, etc.
 		/// </summary>
@@ -110,87 +134,73 @@ namespace asmpp
 		/// <summary>
 		/// byte, word, dword, qword, etc.
 		/// </summary>
-		sizedType,
+		SizeType,
 		/// <summary>
 		/// an address for a location in memory, but not the memory at the address
 		/// </summary>
-		memoryAddress,
+		MemoryAddress,
 		/// <summary>
 		/// the memory at a specified location
 		/// </summary>
-		memoryReference
+		MemoryReference,
+		EndOfFile
 		// TODO: Implement Comments
 	}
 
 
-	public struct Register
+	public struct Register(string name, int size)
 	{
-		public string name;
+		public string name = name;
 
 		/// <summary>
 		/// The register can be addressed by the name or the nickname
 		/// </summary>
-		public string nickname;
+		public string nickname = name;
 
 		/// <summary>
 		/// Register size in bits
 		/// </summary>
-		public int size;
-
-		public Register(string name, int size)
-		{
-			this.name = name;
-			this.nickname = name;
-			this.size = size;
-		}
+		public int size = size;
 	}
-	public struct Var
+	public struct Var(string name, uint sizeBytes, uint size, string unit, string sizeType = "")
 	{
 		/// <summary>
 		/// name of the variable
 		/// </summary>
-		public string name;
+		public string name = name;
 		/// <summary>
 		/// defined size in bytes
 		/// </summary>
-		public uint sizeBytes;
+		public uint sizeBytes = sizeBytes;
 		/// <summary>
 		/// defined size in unit is was defined with
 		/// </summary>
-		public uint size;
+		public uint size = size;
 		/// <summary>
 		/// Used when value is a memory reference, otherwise its null
 		/// </summary>
-		public string sizeType;
+		public string sizeType = sizeType;
 		/// <summary>
 		/// unit used to define var size
 		/// </summary>
-		public string unit;
-		public Var(string name, uint sizeBytes, uint size, string unit, string sizeType = "")
-		{
-			this.name = name;
-			this.sizeBytes = sizeBytes;
-			this.size = size;
-			this.unit = unit;
-			this.sizeType = sizeType;
-		}
+		public string unit = unit;
 	}
-	public struct Token
+	public struct Token(TokenType _type = TokenType.None, string _value = "", string _sizeType = "", uint? _size = null, int _column = 0, int _columnEnd = 0, int _line = 0)
 	{
-		public TokenType type;
+		public TokenType type = _type;
 		/// <summary>
 		/// string of what is typed in asmpp
 		/// </summary>
-		public string value;
+		public string value = _value;
 		/// <summary>
 		/// byte, word, dword, etc.
 		/// Used when value is a memory reference, otherwise its null
 		/// </summary>
-		public string sizeType;
+		public string sizeType = _sizeType;
 		/// <summary>
 		/// if applicable, the size in bytes(memory location, register, etc.)
 		/// </summary>
-		public uint? size;
+		public uint? size = _size;
 		/// <summary>
 		/// if applicable, the size in bits(memory location, register, etc.)
 		/// </summary>
@@ -198,25 +208,55 @@ namespace asmpp
 		/// <summary>
 		/// how many characters after the start of the line is this token's first character
 		/// </summary>
-		public int start;
+		public int column = _column;
 		/// <summary>
 		/// how many characters after the start of the line is this token's last character
 		/// </summary>
-		public int end;
+		public int columnEnd = _columnEnd;
 		/// <summary>
 		/// the line # in the asmpp document
 		/// </summary>
-		public int line;
+		public int line = _line;
 
-		public Token(TokenType type = TokenType.none, string value = "", string sizeType = "", uint? size = null, int start = 0, int end = 0, int line = 0)
+		/// <summary>
+		/// calculates the size of the token in bytes
+		/// </summary>
+		/// <returns></returns>
+		public readonly uint CalcSizeBytes()
 		{
-			this.type = type;
-			this.value = value;
-			this.size = size;
-			this.start = start;
-			this.end = end;
-			this.line = line;
-			this.sizeType = sizeType;
+			return (uint)Math.Ceiling(CalcSizeBits() / 8f);
+		}
+
+		/// <summary>
+		/// calculates the sie of the token in bits
+		/// </summary>
+		/// <returns></returns>
+		public readonly int CalcSizeBits()
+		{
+			if (type == TokenType.MemoryAddress)
+			{
+				return (Program.selectedCommandLineOptions & (uint)CommandLineOptions.x64) == 0 ? 32 : 64;
+			}
+
+			if (type == TokenType.IntLit)
+			{
+				return (int)Math.Ceiling(Functions.NumBitsForInt(uint.Parse(value)) / 8f);
+			}
+
+			if (type == TokenType.MemoryReference)
+			{
+				return Consts.NumBytes(sizeType, 1);
+			}
+
+			try
+			{
+				return Registers.NumBits(this);
+			}
+			catch
+			{
+				return -1;
+			}
+
 		}
 	}
 }

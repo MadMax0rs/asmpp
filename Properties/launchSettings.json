@@ -1,8 +1,12 @@
 {
   "profiles": {
-    "asmpp": {
+    "compile - HelloWorld_32.asmpp": {
       "commandName": "Project",
-      "commandLineArgs": "C:\\Max\\ASM++\\testScripts\\HelloWorld.asmpp -st -entry start"
+      "commandLineArgs": "D:\\ASM++\\testScripts\\HelloWorld_32.asmpp -st -entry start"
+    },
+    "compile - operations.asmpp": {
+      "commandName": "Project",
+      "commandLineArgs": "D:\\ASM++\\testScripts\\operations.asmpp -st -entry start"
     }
   }
 }
